@@ -1,5 +1,6 @@
 import Employee from "../models/Employee.js";
 import Department from "../models/Department.js";
+import Leave from "../models/Leave.js";
 import getRemoveEmployeeMailOptions from "../Email/removeEmployee.js";
 import bcrypt from "bcryptjs";
 import transporter from "../Email/nodemailer.js";
@@ -96,6 +97,142 @@ const calculateQuarterlyLeaveAllocation = (joinDateValue, gender = "M") => {
   return Math.min(Math.max(allocation, 1), maxDays);
 };
 
+const getFinancialYearRange = (date) => {
+  const normalized = new Date(
+    date.getFullYear(),
+    date.getMonth(),
+    date.getDate(),
+  );
+  const year = normalized.getFullYear();
+  const financialYearStartYear = normalized.getMonth() >= 3 ? year : year - 1;
+  const financialYearStart = new Date(financialYearStartYear, 3, 1);
+  const financialYearEnd = new Date(
+    financialYearStartYear + 1,
+    2,
+    31,
+    23,
+    59,
+    59,
+    999,
+  );
+  return { financialYearStart, financialYearEnd };
+};
+
+const getQuarterAllocationForPeriod = (
+  joinDate,
+  quarterStart,
+  quarterEnd,
+  gender,
+) => {
+  const effectiveStart = joinDate > quarterStart ? joinDate : quarterStart;
+  if (effectiveStart > quarterEnd) return 0;
+
+  const msPerDay = 1000 * 60 * 60 * 24;
+  const remainingDays = Math.ceil((quarterEnd - effectiveStart) / msPerDay) + 1;
+  const quarterDays = Math.ceil((quarterEnd - quarterStart) / msPerDay) + 1;
+
+  let allocation = Math.ceil((remainingDays / quarterDays) * 6);
+  if (gender === "F" || gender === "female") {
+    allocation += 1;
+  }
+  const maxDays = gender === "F" || gender === "female" ? 7 : 6;
+  return Math.min(Math.max(allocation, 1), maxDays);
+};
+
+const getLeaveOverlapDays = (leave, rangeStart, rangeEnd) => {
+  const start = new Date(leave.startDate);
+  const end = new Date(leave.endDate);
+  const overlapStart = start > rangeStart ? start : rangeStart;
+  const overlapEnd = end < rangeEnd ? end : rangeEnd;
+  if (overlapEnd < overlapStart) return 0;
+  if (leave.type === "half_day") return 0.5;
+  const msPerDay = 1000 * 60 * 60 * 24;
+  return Math.ceil((overlapEnd - overlapStart) / msPerDay) + 1;
+};
+
+const getApprovedLeaveDays = async (employeeId, rangeStart, rangeEnd) => {
+  const approvedLeaves = await Leave.find({
+    employee: employeeId,
+    status: "approved",
+    endDate: { $gte: rangeStart },
+    startDate: { $lte: rangeEnd },
+  });
+
+  return approvedLeaves.reduce(
+    (sum, leave) => sum + getLeaveOverlapDays(leave, rangeStart, rangeEnd),
+    0,
+  );
+};
+
+const calculateLeaveBalanceForEmployee = async (
+  employee,
+  referenceDate = new Date(),
+) => {
+  const joinDate = employee.startDate
+    ? new Date(employee.startDate)
+    : new Date();
+  if (Number.isNaN(joinDate.getTime())) return 0;
+
+  const { financialYearStart, financialYearEnd } =
+    getFinancialYearRange(referenceDate);
+  const effectiveStart =
+    joinDate > financialYearStart ? joinDate : financialYearStart;
+  if (effectiveStart > financialYearEnd) return 0;
+
+  const currentQuarterStart =
+    getFinancialQuarterBounds(referenceDate).quarterStart;
+  let quarterStart = getFinancialQuarterBounds(effectiveStart).quarterStart;
+  if (quarterStart < financialYearStart) {
+    quarterStart = financialYearStart;
+  }
+
+  let totalAllocation = 0;
+  while (
+    quarterStart <= currentQuarterStart &&
+    quarterStart <= financialYearEnd
+  ) {
+    const quarterEnd = new Date(
+      quarterStart.getFullYear(),
+      quarterStart.getMonth() + 3,
+      0,
+    );
+    totalAllocation += getQuarterAllocationForPeriod(
+      effectiveStart,
+      quarterStart,
+      quarterEnd,
+      employee.gender,
+    );
+    quarterStart = new Date(
+      quarterStart.getFullYear(),
+      quarterStart.getMonth() + 3,
+      1,
+    );
+  }
+
+  const approvedDays = await getApprovedLeaveDays(
+    employee._id,
+    effectiveStart,
+    referenceDate,
+  );
+
+  return Math.max(totalAllocation - approvedDays, 0);
+};
+
+export const refreshEmployeeLeaveBalance = async (
+  employee,
+  referenceDate = new Date(),
+) => {
+  const calculated = await calculateLeaveBalanceForEmployee(
+    employee,
+    referenceDate,
+  );
+  if (employee.leaveBalance !== calculated) {
+    employee.leaveBalance = calculated;
+    await employee.save();
+  }
+  return calculated;
+};
+
 export const getAllEmployees = async (req, res) => {
   try {
     const employees = await Employee.find().populate({
@@ -108,26 +245,33 @@ export const getAllEmployees = async (req, res) => {
         message: "No employees found",
       });
     }
-    // Map to frontend shape
-    const mapped = employees.map((emp) => ({
-      id: emp._id,
-      name: emp.name,
-      email: emp.email,
-      phone: emp.phone,
-      gender: emp.gender === "F" ? "female" : "male",
-      department: emp.department?.name || "",
-      departmentId: emp.department?._id || null,
-      position: emp.position,
-      salary: emp.salary,
-      leaveBalance: emp.leaveBalance,
-      joinDate: emp.startDate ? emp.startDate.toISOString().split("T")[0] : "",
-      status: emp.status,
-      avatar:
-        emp.profileImage ||
-        `https://ui-avatars.com/api/?name=${encodeURIComponent(emp.name)}&background=3b82f6&color=fff`,
-      address: emp.address,
-      employeeId: emp.employeeId || "",
-    }));
+    // Refresh leave balance for current financial year before returning employees
+    const mapped = await Promise.all(
+      employees.map(async (emp) => {
+        await refreshEmployeeLeaveBalance(emp);
+        return {
+          id: emp._id,
+          name: emp.name,
+          email: emp.email,
+          phone: emp.phone,
+          gender: emp.gender === "F" ? "female" : "male",
+          department: emp.department?.name || "",
+          departmentId: emp.department?._id || null,
+          position: emp.position,
+          salary: emp.salary,
+          leaveBalance: emp.leaveBalance,
+          joinDate: emp.startDate
+            ? emp.startDate.toISOString().split("T")[0]
+            : "",
+          status: emp.status,
+          avatar:
+            emp.profileImage ||
+            `https://ui-avatars.com/api/?name=${encodeURIComponent(emp.name)}&background=3b82f6&color=fff`,
+          address: emp.address,
+          employeeId: emp.employeeId || "",
+        };
+      }),
+    );
     res.status(200).json({
       status: true,
       message: "Employees fetched successfully",
@@ -154,7 +298,8 @@ export const getEmployeeById = async (req, res) => {
         message: "Employee not found",
       });
     }
-    // Map to frontend shape
+    // Refresh leave balance for current financial year before returning the employee
+    await refreshEmployeeLeaveBalance(emp);
     const mapped = {
       id: emp._id,
       name: emp.name,
@@ -268,6 +413,7 @@ export const createEmployee = async (req, res) => {
     });
 
     await user.save();
+    await refreshEmployeeLeaveBalance(user);
 
     // Increment department employee count
     await Department.findByIdAndUpdate(depDoc._id, {
@@ -445,6 +591,10 @@ export const editEmployee = async (req, res) => {
       },
       { new: true },
     ).populate("department");
+
+    if (emp) {
+      await refreshEmployeeLeaveBalance(emp);
+    }
 
     if (!emp) {
       return res

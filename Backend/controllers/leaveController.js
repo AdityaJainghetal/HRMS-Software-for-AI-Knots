@@ -1,5 +1,6 @@
 import Leave from "../models/Leave.js";
 import Employee from "../models/Employee.js";
+import { refreshEmployeeLeaveBalance } from "./employeeController.js";
 
 // Create a new leave request (employee)
 export const createLeave = async (req, res) => {
@@ -32,21 +33,17 @@ export const createLeave = async (req, res) => {
       { path: "employee", select: "name employeeId profileImage leaveBalance" },
       { path: "manager", select: "name" },
     ]);
-    return res
-      .status(201)
-      .json({
-        status: true,
-        message: "Leave request submitted.",
-        data: populated,
-      });
+    return res.status(201).json({
+      status: true,
+      message: "Leave request submitted.",
+      data: populated,
+    });
   } catch (err) {
-    return res
-      .status(500)
-      .json({
-        status: false,
-        message: "Failed to submit leave request",
-        error: err.message,
-      });
+    return res.status(500).json({
+      status: false,
+      message: "Failed to submit leave request",
+      error: err.message,
+    });
   }
 };
 
@@ -69,13 +66,11 @@ export const listLeaves = async (req, res) => {
     }
     return res.status(200).json({ status: true, data: leaves });
   } catch (err) {
-    return res
-      .status(500)
-      .json({
-        status: false,
-        message: "Failed to fetch leave requests",
-        error: err.message,
-      });
+    return res.status(500).json({
+      status: false,
+      message: "Failed to fetch leave requests",
+      error: err.message,
+    });
   }
 };
 
@@ -119,6 +114,8 @@ export const reviewLeave = async (req, res) => {
           employee.status = "active";
           await employee.save();
         }
+        // Recalculate leave balance for the current financial year after approval/rejection.
+        await refreshEmployeeLeaveBalance(employee);
       }
     } catch (e) {
       console.error(
@@ -135,13 +132,11 @@ export const reviewLeave = async (req, res) => {
       .status(200)
       .json({ status: true, message: `Leave ${status}`, data: populated });
   } catch (err) {
-    return res
-      .status(500)
-      .json({
-        status: false,
-        message: "Failed to review leave",
-        error: err.message,
-      });
+    return res.status(500).json({
+      status: false,
+      message: "Failed to review leave",
+      error: err.message,
+    });
   }
 };
 
@@ -180,13 +175,11 @@ export const updateLeave = async (req, res) => {
       .status(200)
       .json({ status: true, message: "Leave updated", data: populated });
   } catch (err) {
-    return res
-      .status(500)
-      .json({
-        status: false,
-        message: "Failed to update leave",
-        error: err.message,
-      });
+    return res.status(500).json({
+      status: false,
+      message: "Failed to update leave",
+      error: err.message,
+    });
   }
 };
 
@@ -206,12 +199,10 @@ export const deleteLeave = async (req, res) => {
         .json({ status: false, message: "Leave not found or not deletable" });
     return res.status(200).json({ status: true, message: "Leave deleted" });
   } catch (err) {
-    return res
-      .status(500)
-      .json({
-        status: false,
-        message: "Failed to delete leave",
-        error: err.message,
-      });
+    return res.status(500).json({
+      status: false,
+      message: "Failed to delete leave",
+      error: err.message,
+    });
   }
 };
