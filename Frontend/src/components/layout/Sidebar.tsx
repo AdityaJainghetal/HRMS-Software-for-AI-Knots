@@ -32,7 +32,7 @@ import {
   ChevronDown,
   List,
 } from "lucide-react"
-import logo  from '../../assets/download.jpg';
+import logo  from '../../assets/download.png';
 
 export const Sidebar = () => {
   const { user, logout, isHR } = useAuth()
@@ -151,13 +151,13 @@ export const Sidebar = () => {
           to="/dashboard"
           className="flex items-center space-x-3 hover:opacity-80 transition-opacity"
         >
-          <div className="w-8 h-8 bg-gradient-primary rounded-lg flex items-center justify-center">
-            <img src={logo} alt="AtlaKnots Logo" className="w-8 h-8 object-cover rounded" />
+          <div className="w-22 h-8 flex items-center justify-center">
+            <img src={logo} alt="AI KNOTS Logo" className="w-20 h-18 object-cover rounded" />
           </div>
           {!isCollapsed && (
             <div>
-              <h1 className="font-bold text-xl text-foreground">AtlaKnots</h1>
-              <p className="text-xs text-muted-foreground -mt-1">HRM System</p>
+              <h1 className="font-bold text-xl text-foreground">AI KNOTS</h1>
+              <p className="text-xs text-muted-foreground -mt-1">HRMS Software</p>
             </div>
           )}
         </Link>

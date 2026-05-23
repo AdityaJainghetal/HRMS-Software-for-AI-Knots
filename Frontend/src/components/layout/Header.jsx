@@ -31,7 +31,7 @@ import {
   Moon,
   Monitor,
 } from 'lucide-react';
-import logo from '../../assets/download.jpg';
+import logo from '../../assets/download.png';
 
 export const Header = () => {
   const { user, logout, isHR } = useAuth();
@@ -138,12 +138,12 @@ export const Header = () => {
             to="/dashboard"
             className="flex items-center space-x-3 hover:opacity-80 transition-opacity"
           >
-            <div className="w-8 h-8 bg-gradient-primary rounded-lg flex items-center justify-center">
-              <img src={logo} alt="AtlaKnots Logo" className="w-8 h-8 object-cover" />
+            <div className="w-18 h-8 flex items-center justify-center">
+              <img src={logo} alt="AI KNOTS Logo" className="w-18 h-8 object-cover" />
             </div>
             <div>
-              <h1 className="font-bold text-xl text-foreground">AtlaKnots</h1>
-              <p className="text-xs text-muted-foreground -mt-1">HRM System</p>
+              <h1 className="font-bold text-xl text-foreground">AI KNOTS</h1>
+              <p className="text-xs text-muted-foreground -mt-1">HRMS Software</p>
             </div>
           </Link>
 
