@@ -18,7 +18,7 @@ const getFinancialQuarterBounds = (date) => {
   const normalized = new Date(
     date.getFullYear(),
     date.getMonth(),
-    date.getDate()
+    date.getDate(),
   );
 
   const month = normalized.getMonth(); // 0 = Jan
@@ -27,33 +27,22 @@ const getFinancialQuarterBounds = (date) => {
   const financialYearStartMonth = 3; // April
 
   // Financial year ke according month adjust
-  const adjustedMonth =
-    (month - financialYearStartMonth + 12) % 12;
+  const adjustedMonth = (month - financialYearStartMonth + 12) % 12;
 
   // Quarter index nikalega (0 to 3)
   const quarterIndex = Math.floor(adjustedMonth / 3);
 
   // Quarter start month
-  const quarterStartMonth =
-    (financialYearStartMonth + quarterIndex * 3) % 12;
+  const quarterStartMonth = (financialYearStartMonth + quarterIndex * 3) % 12;
 
   // Quarter year handle
-  const quarterStartYear =
-    month >= financialYearStartMonth ? year : year - 1;
+  const quarterStartYear = month >= financialYearStartMonth ? year : year - 1;
 
   // Quarter start date
-  const quarterStart = new Date(
-    quarterStartYear,
-    quarterStartMonth,
-    1
-  );
+  const quarterStart = new Date(quarterStartYear, quarterStartMonth, 1);
 
   // Quarter end date
-  const quarterEnd = new Date(
-    quarterStartYear,
-    quarterStartMonth + 3,
-    0
-  );
+  const quarterEnd = new Date(quarterStartYear, quarterStartMonth + 3, 0);
 
   // Quarter Name
   const quarterNames = ["Q1", "Q2", "Q3", "Q4"];
@@ -83,7 +72,7 @@ const getFinancialQuarterBounds = (date) => {
 //   return { quarterStart, quarterEnd };
 // };
 
-const calculateQuarterlyLeaveAllocation = (joinDateValue) => {
+const calculateQuarterlyLeaveAllocation = (joinDateValue, gender = "M") => {
   const joinDate = joinDateValue ? new Date(joinDateValue) : new Date();
   if (Number.isNaN(joinDate.getTime())) return 4;
 
@@ -97,8 +86,14 @@ const calculateQuarterlyLeaveAllocation = (joinDateValue) => {
   const remainingDays =
     Math.ceil((quarterEnd - normalizedJoinDate) / msPerDay) + 1;
   const quarterDays = Math.ceil((quarterEnd - quarterStart) / msPerDay) + 1;
-  const allocation = Math.ceil((remainingDays / quarterDays) * 6);
-  return Math.min(Math.max(allocation, 1), 6);
+  // Base allocation: 6 days per quarter
+  let allocation = Math.ceil((remainingDays / quarterDays) * 6);
+  // Add 1 extra day per quarter for females
+  if (gender === "F" || gender === "female") {
+    allocation += 1;
+  }
+  const maxDays = gender === "F" || gender === "female" ? 7 : 6;
+  return Math.min(Math.max(allocation, 1), maxDays);
 };
 
 export const getAllEmployees = async (req, res) => {
@@ -119,6 +114,7 @@ export const getAllEmployees = async (req, res) => {
       name: emp.name,
       email: emp.email,
       phone: emp.phone,
+      gender: emp.gender === "F" ? "female" : "male",
       department: emp.department?.name || "",
       departmentId: emp.department?._id || null,
       position: emp.position,
@@ -164,6 +160,7 @@ export const getEmployeeById = async (req, res) => {
       name: emp.name,
       email: emp.email,
       phone: emp.phone,
+      gender: emp.gender === "F" ? "female" : "male",
       department: emp.department?.name || "",
       departmentId: emp.department?._id || null,
       position: emp.position,
@@ -190,6 +187,15 @@ export const getEmployeeById = async (req, res) => {
   }
 };
 
+// Convert frontend gender format to backend format
+const normalizeGender = (gender) => {
+  if (!gender) return "M";
+  const normalized = gender.toLowerCase();
+  if (normalized === "female" || normalized === "f") return "F";
+  if (normalized === "male" || normalized === "m") return "M";
+  return "M"; // default to male
+};
+
 export const createEmployee = async (req, res) => {
   const {
     name,
@@ -205,6 +211,7 @@ export const createEmployee = async (req, res) => {
     status,
     employeeId,
     avatar,
+    gender,
   } = req.body;
 
   try {
@@ -237,13 +244,18 @@ export const createEmployee = async (req, res) => {
     const salt = await bcrypt.genSalt(10);
     const hashedPassword = await bcrypt.hash(password, salt);
 
-    const initialLeaveBalance = calculateQuarterlyLeaveAllocation(joinDate);
+    const normalizedGender = normalizeGender(gender);
+    const initialLeaveBalance = calculateQuarterlyLeaveAllocation(
+      joinDate,
+      normalizedGender,
+    );
 
     const user = new Employee({
       name,
       email,
       password: hashedPassword,
       phone,
+      gender: normalizedGender,
       department: depDoc._id,
       salary,
       position,
@@ -287,6 +299,7 @@ export const createEmployee = async (req, res) => {
       name: user.name,
       email: user.email,
       phone: user.phone,
+      gender: user.gender === "F" ? "female" : "male",
       department: depDoc.name,
       departmentId: depDoc._id,
       position: user.position,
@@ -374,6 +387,7 @@ export const editEmployee = async (req, res) => {
     employeeId,
     avatar,
     joinDate,
+    gender,
   } = req.body;
   const { id } = req.params;
   try {
@@ -399,10 +413,13 @@ export const editEmployee = async (req, res) => {
     const oldDeptId = prev.department?._id?.toString();
     const newDeptId = newDeptDoc?._id?.toString();
 
+    const normalizedGender = gender ? normalizeGender(gender) : prev.gender;
+
     const shouldRecalculateLeave =
-      joinDate &&
-      (!prev.startDate ||
-        prev.startDate.toISOString().split("T")[0] !== joinDate);
+      (joinDate &&
+        (!prev.startDate ||
+          prev.startDate.toISOString().split("T")[0] !== joinDate)) ||
+      (gender && normalizedGender !== prev.gender);
 
     const emp = await Employee.findByIdAndUpdate(
       id,
@@ -410,6 +427,7 @@ export const editEmployee = async (req, res) => {
         name,
         email,
         phone,
+        gender: normalizedGender,
         department: newDeptDoc?._id || prev.department,
         salary,
         position,
@@ -417,9 +435,12 @@ export const editEmployee = async (req, res) => {
         status,
         employeeId,
         profileImage: avatar,
-        startDate: joinDate,
+        startDate: joinDate || prev.startDate,
         ...(shouldRecalculateLeave && {
-          leaveBalance: calculateQuarterlyLeaveAllocation(joinDate),
+          leaveBalance: calculateQuarterlyLeaveAllocation(
+            joinDate || prev.startDate,
+            normalizedGender,
+          ),
         }),
       },
       { new: true },
@@ -454,10 +475,12 @@ export const editEmployee = async (req, res) => {
       name: emp.name,
       email: emp.email,
       phone: emp.phone,
+      gender: emp.gender === "F" ? "female" : "male",
       department: emp.department?.name || "",
       departmentId: emp.department?._id || null,
       position: emp.position,
       salary: emp.salary,
+      leaveBalance: emp.leaveBalance,
       joinDate: emp.startDate ? emp.startDate.toISOString().split("T")[0] : "",
       status: emp.status,
       avatar:
@@ -520,10 +543,12 @@ export const deleteEmployee = async (req, res) => {
       name: emp.name,
       email: emp.email,
       phone: emp.phone,
+      gender: emp.gender === "F" ? "female" : "male",
       department: emp.department?.name || "",
       departmentId: emp.department?._id || null,
       position: emp.position,
       salary: emp.salary,
+      leaveBalance: emp.leaveBalance,
       joinDate: emp.startDate ? emp.startDate.toISOString().split("T")[0] : "",
       status: emp.status,
       avatar:
@@ -646,10 +671,12 @@ export const profileUpload = async (req, res) => {
       name: saved.name,
       email: saved.email,
       phone: saved.phone,
+      gender: saved.gender === "F" ? "female" : "male",
       department: saved.department?.name || "",
       departmentId: saved.department?._id || null,
       position: saved.position,
       salary: saved.salary,
+      leaveBalance: saved.leaveBalance,
       joinDate: saved.startDate
         ? saved.startDate.toISOString().split("T")[0]
         : "",

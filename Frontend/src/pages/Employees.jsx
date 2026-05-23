@@ -1676,6 +1676,7 @@ const Employees = () => {
     leaveBalance: "",
     address: "",
     joinDate: "",
+    gender: "",
   });
 
   const filteredEmployees = employees.filter((employee) => {
@@ -1708,7 +1709,7 @@ const Employees = () => {
     }
   };
 
-  const calculateLeaveBalanceFromJoinDate = (joinDateValue) => {
+  const calculateLeaveBalanceFromJoinDate = (joinDateValue, gender) => {
     if (!joinDateValue) return 0;
     const joinDate = new Date(joinDateValue);
     if (Number.isNaN(joinDate.getTime())) return 0;
@@ -1726,16 +1727,25 @@ const Employees = () => {
     const msPerDay = 1000 * 60 * 60 * 24;
     const remainingDays = Math.ceil((quarterEnd - joinDate) / msPerDay) + 1;
     const quarterDays = Math.ceil((quarterEnd - quarterStart) / msPerDay) + 1;
-    const allocation = Math.ceil((remainingDays / quarterDays) * 6);
-    return Math.min(Math.max(allocation, 1), 6);
+    // Base allocation: 6 days per quarter
+    let allocation = Math.ceil((remainingDays / quarterDays) * 6);
+    // Add 1 extra day per quarter for females
+    if (gender === "female") {
+      allocation += 1;
+    }
+    return Math.min(Math.max(allocation, 1), gender === "female" ? 7 : 6);
   };
 
   const calculatedLeaveBalance = calculateLeaveBalanceFromJoinDate(
     newEmployee.joinDate,
+    newEmployee.gender,
   );
 
   const calculatedEditLeaveBalance = editingEmployee
-    ? calculateLeaveBalanceFromJoinDate(editingEmployee.joinDate)
+    ? calculateLeaveBalanceFromJoinDate(
+        editingEmployee.joinDate,
+        editingEmployee.gender,
+      )
     : 0;
 
   const handleAddEmployee = async () => {
@@ -1752,11 +1762,9 @@ const Employees = () => {
         departmentId: newEmployee.departmentId,
         position: newEmployee.position,
         salary: newEmployee.salary ? Number(newEmployee.salary) : undefined,
-        leaveBalance: newEmployee.leaveBalance
-          ? Number(newEmployee.leaveBalance)
-          : undefined,
         address: newEmployee.address,
         joinDate: newEmployee.joinDate,
+        gender: newEmployee.gender,
         status: "active",
       };
       const res = await axios.post(
@@ -1776,9 +1784,9 @@ const Employees = () => {
         departmentId: "",
         position: "",
         salary: "",
-        leaveBalance: "4",
         address: "",
         joinDate: "",
+        gender: "",
       });
       setShowAddDialog(false);
       toast.success("Employee added successfully!");
@@ -1794,6 +1802,7 @@ const Employees = () => {
       departmentId: employee.departmentId || employee.department?._id || "",
       salary: employee?.salary != null ? String(employee.salary) : "",
       joinDate: employee.joinDate || "",
+      gender: employee.gender || "",
     });
   };
 
@@ -1817,6 +1826,7 @@ const Employees = () => {
           ? Number(editingEmployee.salary)
           : undefined,
         joinDate: editingEmployee.joinDate,
+        gender: editingEmployee.gender,
       };
       const res = await axios.put(
         `${API_BASE}/api/employees/edit/${editingEmployee.id}`,
@@ -2018,7 +2028,29 @@ const Employees = () => {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="leaveBalance">Leave Balance</Label>
+                  <Label htmlFor="gender">Gender</Label>
+                  <Select
+                    value={newEmployee.gender}
+                    onValueChange={(value) =>
+                      setNewEmployee({ ...newEmployee, gender: value })
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select gender" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="male">Male</SelectItem>
+                      <SelectItem value="female">Female</SelectItem>
+                      <SelectItem value="other">Other</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="leaveBalance">
+                    Leave Balance (Auto-calculated)
+                  </Label>
                   <Input
                     id="leaveBalance"
                     type="number"
@@ -2029,7 +2061,7 @@ const Employees = () => {
                         ? String(calculatedLeaveBalance)
                         : ""
                     }
-                    placeholder="Calculated from join date"
+                    placeholder="Calculated from join date and gender"
                   />
                 </div>
               </div>
@@ -2056,8 +2088,8 @@ const Employees = () => {
                 />
                 <p className="text-sm text-muted-foreground">
                   {newEmployee.joinDate
-                    ? `Calculated leave balance: ${calculatedLeaveBalance} days`
-                    : "Select join date to calculate leave balance."}
+                    ? `Leave balance will be: ${calculatedLeaveBalance} days (${newEmployee.gender === "female" ? "Female: 7/quarter" : "Male: 6/quarter"})`
+                    : "Select join date to calculate leave balance (Gender-based: Males get 6 days/quarter, Females get 7 days/quarter)"}
                 </p>
               </div>
             </div>
@@ -2610,6 +2642,28 @@ const Employees = () => {
               </div>
 
               <div className="space-y-2">
+                <Label>Gender</Label>
+                <Select
+                  value={editingEmployee.gender || ""}
+                  onValueChange={(value) =>
+                    setEditingEmployee({
+                      ...editingEmployee,
+                      gender: value,
+                    })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select gender" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="male">Male</SelectItem>
+                    <SelectItem value="female">Female</SelectItem>
+                    <SelectItem value="other">Other</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-2">
                 <Label>Join Date</Label>
                 <Input
                   type="date"
@@ -2623,8 +2677,8 @@ const Employees = () => {
                 />
                 <p className="text-sm text-muted-foreground">
                   {editingEmployee.joinDate
-                    ? `Leave balance will update to ${calculatedEditLeaveBalance} days when saved.`
-                    : "Select a join date to recalculate leave balance."}
+                    ? `Leave balance will update to ${calculatedEditLeaveBalance} days when saved (${editingEmployee.gender === "female" ? "Female: 7/quarter" : "Male: 6/quarter"}).`
+                    : "Select a join date to recalculate leave balance (Gender-based calculation)."}
                 </p>
               </div>
             </div>
