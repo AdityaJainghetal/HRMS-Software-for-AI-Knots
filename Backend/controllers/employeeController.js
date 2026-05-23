@@ -312,6 +312,14 @@ export const getEmployeeById = async (req, res) => {
       salary: emp.salary,
       leaveBalance: emp.leaveBalance,
       joinDate: emp.startDate ? emp.startDate.toISOString().split("T")[0] : "",
+      dateOfBirth: emp.dateOfBirth
+        ? emp.dateOfBirth.toISOString().split("T")[0]
+        : "",
+      experience: emp.experience || "",
+      college: emp.college || "",
+      bio: emp.bio || "",
+      skills: emp.skills || "",
+      emergencyContact: emp.emergencyContact || "",
       status: emp.status,
       avatar:
         emp.profileImage ||

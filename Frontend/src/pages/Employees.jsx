@@ -2519,10 +2519,42 @@ const Employees = () => {
                   <p className="text-sm text-muted-foreground">Join Date</p>
                   <p>{selectedEmployee.joinDate || "—"}</p>
                 </div>
+                <div className="space-y-2">
+                  <p className="text-sm text-muted-foreground">Date of Birth</p>
+                  <p>{selectedEmployee.dateOfBirth || "—"}</p>
+                </div>
+                <div className="space-y-2">
+                  <p className="text-sm text-muted-foreground">Gender</p>
+                  <p>{selectedEmployee.gender || "—"}</p>
+                </div>
+                <div className="space-y-2">
+                  <p className="text-sm text-muted-foreground">Experience</p>
+                  <p>{selectedEmployee.experience || "—"}</p>
+                </div>
+                <div className="space-y-2">
+                  <p className="text-sm text-muted-foreground">College</p>
+                  <p>{selectedEmployee.college || "—"}</p>
+                </div>
               </div>
               <div className="space-y-2">
-                <p className="text-sm text-muted-foreground">Address</p>
-                <p>{selectedEmployee.address || "—"}</p>
+                <p className="text-sm text-muted-foreground">Bio</p>
+                <p>{selectedEmployee.bio || "—"}</p>
+              </div>
+              <div className="space-y-2">
+                <p className="text-sm text-muted-foreground">Skills</p>
+                <p>{selectedEmployee.skills || "—"}</p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <p className="text-sm text-muted-foreground">
+                    Emergency Contact
+                  </p>
+                  <p>{selectedEmployee.emergencyContact || "—"}</p>
+                </div>
+                <div className="space-y-2">
+                  <p className="text-sm text-muted-foreground">Address</p>
+                  <p>{selectedEmployee.address || "—"}</p>
+                </div>
               </div>
             </div>
           ) : (
