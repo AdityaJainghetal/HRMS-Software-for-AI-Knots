@@ -29,7 +29,12 @@ export const AuthProvider = ({ children }) => {
         const normalized = {
           ...parsed,
           id: parsed.id || parsed._id || parsed._doc?._id,
-          avatar: parsed.avatar || parsed.profileImage || (parsed.name ? `https://ui-avatars.com/api/?name=${encodeURIComponent(parsed.name)}&background=3b82f6&color=fff` : undefined),
+          avatar:
+            parsed.avatar ||
+            parsed.profileImage ||
+            (parsed.name
+              ? `https://ui-avatars.com/api/?name=${encodeURIComponent(parsed.name)}&background=3b82f6&color=fff`
+              : undefined),
         };
         setUser(normalized);
       } catch (e) {
@@ -41,14 +46,11 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password, role) => {
     try {
-      const response = await axios.post(
-        `${API_URL}/api/auth/login`,
-        {
-          email,
-          password,
-          role,
-        }
-      );
+      const response = await axios.post(`${API_URL}/api/auth/login`, {
+        email,
+        password,
+        role,
+      });
       const data = response.data;
       if (!data.status) throw new Error(data.message);
 
@@ -58,7 +60,12 @@ export const AuthProvider = ({ children }) => {
       const normalized = {
         ...su,
         id: su.id || su._id,
-        avatar: su.avatar || su.profileImage || (su.name ? `https://ui-avatars.com/api/?name=${encodeURIComponent(su.name)}&background=3b82f6&color=fff` : undefined),
+        avatar:
+          su.avatar ||
+          su.profileImage ||
+          (su.name
+            ? `https://ui-avatars.com/api/?name=${encodeURIComponent(su.name)}&background=3b82f6&color=fff`
+            : undefined),
       };
       localStorage.setItem("userData", JSON.stringify(normalized));
       setUser(normalized);
@@ -67,7 +74,7 @@ export const AuthProvider = ({ children }) => {
       return data.data.user;
     } catch (error) {
       toast.error(
-        error.response?.data?.message || "Login failed. Please try again."
+        error.response?.data?.message || "Login failed. Please try again.",
       );
       throw error;
     }
@@ -77,7 +84,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const response = await axios.post(
         `${API_URL}/api/auth/register`,
-        formData
+        formData,
       );
       const data = response.data;
       if (!data.status) throw new Error(data.message);
@@ -87,7 +94,12 @@ export const AuthProvider = ({ children }) => {
       const normalized = {
         ...su,
         id: su.id || su._id,
-        avatar: su.avatar || su.profileImage || (su.name ? `https://ui-avatars.com/api/?name=${encodeURIComponent(su.name)}&background=3b82f6&color=fff` : undefined),
+        avatar:
+          su.avatar ||
+          su.profileImage ||
+          (su.name
+            ? `https://ui-avatars.com/api/?name=${encodeURIComponent(su.name)}&background=3b82f6&color=fff`
+            : undefined),
       };
       localStorage.setItem("userData", JSON.stringify(normalized));
       setUser(normalized);
@@ -96,7 +108,7 @@ export const AuthProvider = ({ children }) => {
       return data.data.user;
     } catch (error) {
       toast.error(
-        error.response?.data?.message || "Signup failed. Please try again."
+        error.response?.data?.message || "Signup failed. Please try again.",
       );
       throw error;
     }
@@ -109,11 +121,47 @@ export const AuthProvider = ({ children }) => {
     toast.success("Logged out successfully");
   };
 
-  const updateProfile = (updatedData) => {
-    const updatedUser = { ...user, ...updatedData };
-    setUser(updatedUser);
-    localStorage.setItem("userData", JSON.stringify(updatedUser));
-    toast.success("Profile updated successfully");
+  const updateProfile = async (updatedData) => {
+    try {
+      if (!user) throw new Error("Not authenticated");
+      const token = localStorage.getItem("authToken");
+      if (!token) throw new Error("Missing auth token");
+
+      const response = await axios.put(
+        `${API_URL}/api/employees/update/${user.id || user._id}`,
+        updatedData,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        },
+      );
+
+      const data = response.data;
+      if (!data.status) throw new Error(data.message || "Update failed");
+
+      const updatedUser = {
+        ...user,
+        ...data.data,
+        avatar:
+          data.data.profileImage ||
+          user.avatar ||
+          `https://ui-avatars.com/api/?name=${encodeURIComponent(
+            data.data.name || user.name || "",
+          )}&background=3b82f6&color=fff`,
+      };
+      setUser(updatedUser);
+      localStorage.setItem("userData", JSON.stringify(updatedUser));
+      toast.success("Profile updated successfully");
+      return updatedUser;
+    } catch (error) {
+      toast.error(
+        error.response?.data?.message ||
+          error.message ||
+          "Profile update failed",
+      );
+      throw error;
+    }
   };
 
   const changePassword = async (oldPassword, newPassword, confirmPassword) => {
@@ -128,7 +176,7 @@ export const AuthProvider = ({ children }) => {
           headers: {
             Authorization: `Bearer ${token}`, // if backend middleware checks JWT
           },
-        }
+        },
       );
 
       const data = response.data;
@@ -138,7 +186,8 @@ export const AuthProvider = ({ children }) => {
       return true;
     } catch (error) {
       toast.error(
-        error.response?.data?.message || "Password change failed. Please try again."
+        error.response?.data?.message ||
+          "Password change failed. Please try again.",
       );
       throw error;
     }
@@ -147,29 +196,35 @@ export const AuthProvider = ({ children }) => {
   const uploadProfileImage = async (file, userId) => {
     try {
       const token = localStorage.getItem("authToken");
-      if (!file || !userId || !token) throw new Error('Missing params');
+      if (!file || !userId || !token) throw new Error("Missing params");
       const form = new FormData();
-      form.append('profile', file);
-      const res = await axios.put(`${API_URL}/api/employees/upload-profile/${userId}`, form, {
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'multipart/form-data'
-        }
-      });
+      form.append("profile", file);
+      const res = await axios.put(
+        `${API_URL}/api/employees/upload-profile/${userId}`,
+        form,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "Content-Type": "multipart/form-data",
+          },
+        },
+      );
       if (res.data && res.data.data) {
         // update local user and storage if current user
         const updated = res.data.data;
         if (user && String(user.id || user._id) === String(userId)) {
           const merged = { ...user, ...updated };
           setUser(merged);
-          localStorage.setItem('userData', JSON.stringify(merged));
+          localStorage.setItem("userData", JSON.stringify(merged));
         }
         return updated;
       }
-      throw new Error(res.data?.message || 'Upload failed');
+      throw new Error(res.data?.message || "Upload failed");
     } catch (err) {
-      console.error('Profile upload failed', err);
-      toast.error(err.response?.data?.message || err.message || 'Profile upload failed');
+      console.error("Profile upload failed", err);
+      toast.error(
+        err.response?.data?.message || err.message || "Profile upload failed",
+      );
       throw err;
     }
   };

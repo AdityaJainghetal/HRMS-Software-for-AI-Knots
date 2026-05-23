@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import axios from 'axios';
+import axios from "axios";
 import { useAuth } from "../contexts/AuthContext";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -38,28 +38,28 @@ import {
 import { toast } from "react-toastify";
 
 const Profile = () => {
-
   const wrapperStyle = {
     paddingBottom: "20px",
-    marginTop: "20px"
+    marginTop: "20px",
   };
 
-  const statCardsContainerStyle = {    
+  const statCardsContainerStyle = {
     alignItems: "stretch",
   };
 
   const marginStyle = {
-    marginBottom: "10px"
+    marginBottom: "10px",
   };
 
   const buttonStyle = {
-    width: "200px"
-  }; 
+    width: "200px",
+  };
 
   const { user, updateProfile } = useAuth();
   const API_BASE = import.meta.env.VITE_API_URL;
-  const token = typeof window !== 'undefined' ? localStorage.getItem('authToken') : null;
-  const [deptName, setDeptName] = useState('');
+  const token =
+    typeof window !== "undefined" ? localStorage.getItem("authToken") : null;
+  const [deptName, setDeptName] = useState("");
   const [isEditing, setIsEditing] = useState(false);
   const getDepartmentName = (dept) => {
     if (!dept) return "";
@@ -80,6 +80,8 @@ const Profile = () => {
     department: getDepartmentName(user?.department),
     position: user?.position || "",
     joinDate: user?.joinDate || "",
+    experience: user?.experience || "",
+    college: user?.college || "",
     bio: user?.bio || "",
     skills: user?.skills || "",
     emergencyContact: user?.emergencyContact || "",
@@ -127,7 +129,7 @@ const Profile = () => {
       await changePassword(
         passwordData.currentPassword,
         passwordData.newPassword,
-        passwordData.confirmPassword
+        passwordData.confirmPassword,
       );
       setPasswordData({
         currentPassword: "",
@@ -206,35 +208,37 @@ const Profile = () => {
     const dep = user?.department;
     if (!dep) return;
     // If already an object with name, use it
-    if (typeof dep === 'object' && dep.name) {
+    if (typeof dep === "object" && dep.name) {
       setDeptName(dep.name);
       return;
     }
     // If it's a string that's not an ObjectId, assume it's already a name
-    if (typeof dep === 'string' && !/^[0-9a-fA-F]{24}$/.test(dep)) {
+    if (typeof dep === "string" && !/^[0-9a-fA-F]{24}$/.test(dep)) {
       setDeptName(dep);
       return;
     }
-    if (typeof dep === 'string') {
+    if (typeof dep === "string") {
       (async () => {
         try {
           const res = await axios.get(`${API_BASE}/api/departments/${dep}`, {
             headers: { Authorization: `Bearer ${token}` },
           });
           if (!mounted) return;
-          const name = res.data?.data?.name || '';
+          const name = res.data?.data?.name || "";
           setDeptName(name);
         } catch (err) {
-          console.error('Failed to fetch department name', err);
+          console.error("Failed to fetch department name", err);
         }
       })();
     }
-    return () => { mounted = false; };
+    return () => {
+      mounted = false;
+    };
   }, [user]);
 
   // Keep profileData.department in sync with resolved deptName
   useEffect(() => {
-    if (deptName) setProfileData(prev => ({ ...prev, department: deptName }));
+    if (deptName) setProfileData((prev) => ({ ...prev, department: deptName }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deptName]);
 
@@ -254,18 +258,21 @@ const Profile = () => {
 
     // Upload to backend
     try {
-      toast.info('Uploading profile image...');
-      const uploaded = await uploadProfileImage(file, currentUser?.id || currentUser?._id);
+      toast.info("Uploading profile image...");
+      const uploaded = await uploadProfileImage(
+        file,
+        currentUser?.id || currentUser?._id,
+      );
       // If backend returned mapped user data with avatar, use that (persisted URL)
       if (uploaded && uploaded.avatar) {
         setProfileImage(uploaded.avatar);
-        toast.success('Profile picture uploaded');
+        toast.success("Profile picture uploaded");
       } else {
-        toast.success('Profile picture updated (preview only)');
+        toast.success("Profile picture updated (preview only)");
       }
     } catch (err) {
-      console.error('Failed to upload profile image', err);
-      toast.error('Failed to upload profile image');
+      console.error("Failed to upload profile image", err);
+      toast.error("Failed to upload profile image");
     }
   };
 
@@ -273,7 +280,10 @@ const Profile = () => {
     <div className="container mx-auto p-6 max-w-4xl">
       <div className="space-y-6">
         {/* Header */}
-        <div style={marginStyle} className="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0">
+        <div
+          style={marginStyle}
+          className="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0"
+        >
           <div>
             <h1 className="text-3xl font-bold text-foreground">My Profile</h1>
             <p className="text-muted-foreground">
@@ -336,7 +346,8 @@ const Profile = () => {
               <div className="flex-1">
                 <h2 className="text-2xl font-bold">{user?.name}</h2>
                 <p className="text-muted-foreground">
-                  {user?.position} • {deptName || getDepartmentName(user?.department)}
+                  {user?.position} •{" "}
+                  {deptName || getDepartmentName(user?.department)}
                 </p>
                 <div className="flex items-center space-x-2 mt-2">
                   <Badge variant="secondary">
@@ -487,47 +498,45 @@ const Profile = () => {
                       className="bg-muted"
                     />
                   </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="experience">Experience</Label>
+                    <Input
+                      id="experience"
+                      placeholder="Years of experience"
+                      value={profileData.experience}
+                      onChange={(e) =>
+                        setProfileData({
+                          ...profileData,
+                          experience: e.target.value,
+                        })
+                      }
+                      disabled={!isEditing}
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="college">College</Label>
+                    <Input
+                      id="college"
+                      placeholder="College / University"
+                      value={profileData.college}
+                      onChange={(e) =>
+                        setProfileData({
+                          ...profileData,
+                          college: e.target.value,
+                        })
+                      }
+                      disabled={!isEditing}
+                    />
+                  </div>
+                 
                 </div>
 
                 <Separator />
 
-                <div className="space-y-2">
-                  <Label htmlFor="bio">Bio</Label>
-                  <Textarea
-                    id="bio"
-                    placeholder="Tell us about yourself..."
-                    value={profileData.bio}
-                    onChange={(e) =>
-                      setProfileData({ ...profileData, bio: e.target.value })
-                    }
-                    disabled={!isEditing}
-                    rows={3}
-                    className={
-                      isEditing ? "resize-none" : "resize-none bg-muted"
-                    }
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="skills">Skills</Label>
-                  <Textarea
-                    id="skills"
-                    placeholder="List your skills (comma separated)"
-                    value={profileData.skills}
-                    onChange={(e) =>
-                      setProfileData({ ...profileData, skills: e.target.value })
-                    }
-                    disabled={!isEditing}
-                    rows={2}
-                    className={
-                      isEditing ? "resize-none" : "resize-none bg-muted"
-                    }
-                  />
-                </div>
-
-                <Separator />
-
-                <div style={marginStyle} className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div
+                  style={marginStyle}
+                  className="grid grid-cols-1 md:grid-cols-2 gap-6"
+                >
                   <div className="space-y-2">
                     <Label htmlFor="emergencyContact">Emergency Contact</Label>
                     <Input
@@ -563,10 +572,10 @@ const Profile = () => {
                 {isEditing && (
                   <div className="flex justify-end space-x-4">
                     <Button
-                    style={buttonStyle}
+                      style={buttonStyle}
                       variant="outline"
                       onClick={() => setIsEditing(false)}
-                    > 
+                    >
                       Cancel
                     </Button>
                     <Button
@@ -698,7 +707,7 @@ const Profile = () => {
                             <p className="text-sm text-muted-foreground">
                               Uploaded on{" "}
                               {new Date(
-                                resumeFile.uploadDate
+                                resumeFile.uploadDate,
                               ).toLocaleDateString()}
                             </p>
                           </div>

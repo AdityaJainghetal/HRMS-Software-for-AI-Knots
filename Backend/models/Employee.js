@@ -24,7 +24,9 @@ const EmployeeSchema = new mongoose.Schema(
     address: { type: String },
     bio: { type: String },
     skills: { type: String },
-    
+    experience: { type: String },
+    college: { type: String },
+
     // Employment Info
     position: { type: String },
     department: { type: mongoose.Schema.Types.ObjectId, ref: "Department" },
